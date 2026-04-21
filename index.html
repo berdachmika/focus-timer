@@ -1,0 +1,243 @@
+<!-- FULL ADVANCED VERSION -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Focus Timer Pro</title>
+
+<style>
+:root {
+  --bg: #191919;
+  --card: #242424;
+  --text: #e6e6e6;
+  --work: #6ee7b7;
+  --break: #93c5fd;
+}
+
+body {
+  margin: 0;
+  font-family: sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.container { max-width: 600px; margin: auto; padding: 20px; }
+
+.card {
+  background: var(--card);
+  padding: 20px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+
+h1 { font-size: 48px; text-align: center; }
+
+button {
+  padding: 8px 12px;
+  margin: 5px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+}
+
+.progress-bar {
+  height: 10px;
+  background: #333;
+  border-radius: 10px;
+  overflow: hidden;
+  margin-top: 20px;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--work);
+  transition: width 0.2s linear;
+}
+
+.goal-box {
+  border: 1px solid #333;
+  border-radius: 10px;
+  padding: 10px;
+  margin-top: 10px;
+}
+
+.hidden { display: none; }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<div class="card">
+<h1 id="timer">00:00</h1>
+
+<div style="text-align:center;">
+<button onclick="toggle()">Start / Pause</button>
+<button onclick="endSession()">End</button>
+<button onclick="resetAll()">Reset</button>
+</div>
+
+<div class="progress-bar">
+<div class="progress-fill" id="progress"></div>
+</div>
+</div>
+
+<div class="card">
+Sessions: <input type="number" id="sessions" value="3">
+<br><br>
+Break %: <input type="range" id="scale" min="0" max="100" value="20">
+<br><br>
+
+Sound <input type="checkbox" id="soundToggle" checked>
+Notifications <input type="checkbox" id="notifToggle" checked>
+
+<br><br>
+
+Work Color <input type="color" id="workColor" value="#6ee7b7">
+Break Color <input type="color" id="breakColor" value="#93c5fd">
+</div>
+
+<div class="card">
+<button onclick="toggleGoals()">Toggle Goals</button>
+<div id="goals"></div>
+</div>
+
+</div>
+
+<script>
+let startTime=0, elapsed=0, running=false;
+let isBreak=false, session=1;
+
+const timerEl = document.getElementById("timer");
+const progressEl = document.getElementById("progress");
+
+function format(ms){
+ let s=Math.floor(ms/1000);
+ return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+}
+
+function loop(){
+ if(!running) return;
+ let now=Date.now();
+ let diff=elapsed+(now-startTime);
+ timerEl.innerText=format(diff);
+
+ let percent = (diff % 60000)/60000;
+ progressEl.style.width = percent*100 + "%";
+
+ requestAnimationFrame(loop);
+}
+
+function toggle(){
+ running=!running;
+ if(running){
+   startTime=Date.now();
+   loop();
+ } else {
+   elapsed+=Date.now()-startTime;
+ }
+ save();
+}
+
+function endSession(){
+ let scale=document.getElementById("scale").value/100;
+ let breakTime=elapsed*scale;
+
+ if(!isBreak){
+   isBreak=true;
+   runBreak(breakTime);
+ } else {
+   next();
+ }
+}
+
+function runBreak(dur){
+ let end=Date.now()+dur;
+ let i=setInterval(()=>{
+   let r=end-Date.now();
+   timerEl.innerText=format(r);
+
+   if(r<=0){
+     clearInterval(i);
+     notify();
+     next();
+   }
+ },200);
+}
+
+function next(){
+ elapsed=0;
+ isBreak=false;
+ session++;
+ save();
+}
+
+function resetAll(){
+ localStorage.clear();
+ location.reload();
+}
+
+function notify(){
+ if(document.getElementById("notifToggle").checked){
+   if(Notification.permission==="granted"){
+     new Notification("Break over!");
+   } else Notification.requestPermission();
+ }
+
+ if(document.getElementById("soundToggle").checked){
+   new Audio("https://actions.google.com/sounds/v1/alarms/beep_short.ogg").play();
+ }
+}
+
+function toggleGoals(){
+ document.getElementById("goals").classList.toggle("hidden");
+}
+
+function save(){
+ let data={
+   sessions:document.getElementById("sessions").value,
+   scale:document.getElementById("scale").value,
+   workColor:document.getElementById("workColor").value,
+   breakColor:document.getElementById("breakColor").value
+ };
+ localStorage.setItem("app",JSON.stringify(data));
+}
+
+function load(){
+ let d=JSON.parse(localStorage.getItem("app")||"{}");
+ if(!d) return;
+ if(d.sessions) document.getElementById("sessions").value=d.sessions;
+ if(d.scale) document.getElementById("scale").value=d.scale;
+ if(d.workColor) document.getElementById("workColor").value=d.workColor;
+ if(d.breakColor) document.getElementById("breakColor").value=d.breakColor;
+}
+
+document.addEventListener("keydown",e=>{
+ if(e.code==="Space") toggle();
+ if(e.code==="Enter") endSession();
+});
+
+let touchStartX=0;
+document.addEventListener("touchstart",e=>touchStartX=e.touches[0].clientX);
+document.addEventListener("touchend",e=>{
+ let dx=e.changedTouches[0].clientX-touchStartX;
+ if(dx>50) toggle();
+ if(dx<-50) endSession();
+});
+
+document.getElementById("workColor").oninput=e=>{
+ document.documentElement.style.setProperty("--work",e.target.value);
+ save();
+};
+
+document.getElementById("breakColor").oninput=e=>{
+ document.documentElement.style.setProperty("--break",e.target.value);
+ save();
+};
+
+load();
+</script>
+
+</body>
+</html>
